@@ -1,0 +1,59 @@
+[build-system]
+build-backend = "uv_build"
+requires = ["uv_build>=0.14.0,<0.15.0"]
+
+[dependency-groups]
+dev = [
+  "httpx>=0.28.1",
+  "mypy",
+  "pytest",
+  "pytest-asyncio",
+  "pytest-cov",
+  "ruff",
+  "testcontainers[postgres]>=4.15.0",
+  "types-lxml",
+  "types-tqdm",
+]
+
+[project]
+dependencies = [
+  "alembic",
+  "asyncpg",
+  "click",
+  "fastapi",
+  "lxml",
+  "pydantic >= 2.14",
+  "sqlalchemy[asyncio]",
+  "uqbar",
+  "uvicorn",
+  "uvloop",
+]
+description = "On Exactitude in Science"
+license = {text = "MIT"}
+name = "maps"
+readme = "backend/README.md"
+requires-python = ">=3.15"
+version = "0.1.0"
+
+[project.scripts]
+maps = "maps.cli:cli"
+
+[project.urls]
+homepage = "https://github.com/josephine-wolf-oberholtzer/on-exactitude-in-science"
+documentation = "https://josephine-wolf-oberholtzer.github.io/on-exactitude-in-science"
+repository = "https://github.com/josephine-wolf-oberholtzer/on-exactitude-in-science"
+
+[tool.uv.build-backend]
+module-root = "backend/src"
+
+[tool.mypy]
+plugins = ["mypy_plugin_lxml.main"]
+
+[tool.pytest]
+addopts = ["-rf", "-vv"]
+asyncio_default_fixture_loop_scope = "function"
+log_format = "%(levelname)-8s %(name)s:%(filename)s:%(lineno)-4d %(message)s"
+
+[tool.ruff]
+line-length = 88
+target-version = "py315"
