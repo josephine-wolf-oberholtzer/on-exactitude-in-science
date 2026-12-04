@@ -31,6 +31,18 @@ async def test_search_track_url(
     assert result["url"] == "/entity/?id=3&label=track&index=4"
     # A track also reports the release it appears on
     assert result["release_name"] == "Debut"
+    assert result["year"] == 1993
+
+
+@pytest.mark.asyncio
+async def test_search_year_only_for_releases_and_tracks(
+    client: httpx.AsyncClient, named_engine: AsyncEngine
+) -> None:
+    response = await client.get("/search/", params={"name": "debut"})
+    [result] = response.json()["results"]
+    assert (result["label"], result["year"]) == ("release", 1993)
+    response = await client.get("/search/", params={"name": "bjork"})
+    assert all(r["year"] is None for r in response.json()["results"])
 
 
 @pytest.mark.asyncio

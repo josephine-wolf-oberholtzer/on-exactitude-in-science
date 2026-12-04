@@ -11,6 +11,9 @@ from .utility import get_vertex_url
 
 router = APIRouter(prefix="/search", tags=["search"])
 
+# Only releases and their tracks are identified by the year they came out
+YEAR_LABELS = (VertexLabel.RELEASE, VertexLabel.TRACK)
+
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
@@ -21,6 +24,7 @@ class SearchResult(BaseModel):
     name: str
     release_name: str | None = None
     url: str
+    year: int | None = None
 
 
 class SearchResponse(BaseModel):
@@ -37,6 +41,8 @@ async def get_entities_by_name(
 ) -> SearchResponse:
     """
     Search entities by name, most similar first.
+
+    Releases and tracks include the year, if known.
 
     Fewer than three characters returns no results.
     """
@@ -55,6 +61,7 @@ async def get_entities_by_name(
                 name=vertex.name,
                 release_name=release.name if release is not None else None,
                 url=get_vertex_url(request, vertex),
+                year=vertex.year if vertex.label in YEAR_LABELS else None,
             )
             for vertex, release in vertices
         ]

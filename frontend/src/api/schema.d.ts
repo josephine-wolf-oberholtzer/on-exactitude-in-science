@@ -141,6 +141,8 @@ export interface paths {
          * Get Entities By Name
          * @description Search entities by name, most similar first.
          *
+         *     Releases and tracks include the year, if known.
+         *
          *     Fewer than three characters returns no results.
          */
         get: operations["get_entities_by_name_search__get"];
@@ -272,6 +274,8 @@ export interface components {
             release_name?: string | null;
             /** Url */
             url: string;
+            /** Year */
+            year?: number | null;
         };
         /** ValidationError */
         ValidationError: {

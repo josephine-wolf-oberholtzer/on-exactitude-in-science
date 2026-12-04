@@ -15,7 +15,7 @@ repos:
       - id: trailing-whitespace
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: v0.17.6
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -24,19 +24,19 @@ repos:
         files: ^backend/
 
   - repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 0.13.7
+    rev: 0.13.13
     hooks:
       - id: uv-lock
         files: ^(pyproject\.toml|uv\.lock)$
 
   - repo: https://github.com/biomejs/pre-commit
-    rev: v0.6.1
+    rev: v2.6.10
     hooks:
       - id: biome-check
         files: ^frontend/
         additional_dependencies: ["@biomejs/biome@2.6.5"]
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.32.0
+    rev: v1.33.1
     hooks:
       - id: zizmor

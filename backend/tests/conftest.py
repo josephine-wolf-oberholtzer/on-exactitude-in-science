@@ -125,10 +125,10 @@ async def named_engine(engine: AsyncEngine) -> AsyncEngine:
     An engine whose database has a few hand-written vertices, for name searches.
     """
     rows = [
-        (1, VertexLabel.ARTIST, 0, "Björk"),
-        (2, VertexLabel.COMPANY, 0, "Björk Records"),
-        (3, VertexLabel.RELEASE, 0, "Debut"),
-        (3, VertexLabel.TRACK, 4, "Venus as a Boy"),
+        (1, VertexLabel.ARTIST, 0, "Björk", None),
+        (2, VertexLabel.COMPANY, 0, "Björk Records", None),
+        (3, VertexLabel.RELEASE, 0, "Debut", 1993),
+        (3, VertexLabel.TRACK, 4, "Venus as a Boy", 1993),
     ]
     async with engine.begin() as connection:
         await connection.execute(
@@ -141,8 +141,9 @@ async def named_engine(engine: AsyncEngine) -> AsyncEngine:
                     "name": name,
                     "random": 0.5,
                     "dataset": datetime.date(2026, 1, 1),
+                    "year": year,
                 }
-                for id_, label, index, name in rows
+                for id_, label, index, name, year in rows
             ],
         )
     return engine

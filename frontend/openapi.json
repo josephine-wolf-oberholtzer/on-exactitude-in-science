@@ -425,7 +425,7 @@
           "search"
         ],
         "summary": "Get Entities By Name",
-        "description": "Search entities by name, most similar first.\n\nFewer than three characters returns no results.",
+        "description": "Search entities by name, most similar first.\n\nReleases and tracks include the year, if known.\n\nFewer than three characters returns no results.",
         "operationId": "get_entities_by_name_search__get",
         "parameters": [
           {
@@ -870,6 +870,17 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
           }
         },
         "type": "object",
