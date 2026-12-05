@@ -18,11 +18,15 @@ const isLabel = (value: string | undefined): value is VertexLabelName =>
 	VERTEX_LABEL_NAMES.includes(value as VertexLabelName);
 
 export const Locality = () => {
-	const { eid, label } = useParams();
+	const { eid, index: indexParam, label: labelParam } = useParams();
+	// Only the track route lacks a label segment
+	const label = labelParam ?? "track";
 	const [searchParams, setSearchParams] = useSearchParams();
 	const page = Number(searchParams.get("page") ?? 1) || 1;
-	const index = Number(searchParams.get("index") ?? 0) || 0;
-	const valid = isLabel(label) && Number.isInteger(Number(eid));
+	const index = Number(indexParam ?? 0) || 0;
+	// A track is only addressable through its release, at /release/:eid/track/:index
+	const valid =
+		isLabel(label) && labelParam !== "track" && Number.isInteger(Number(eid));
 	const { data, error, isFetching } = useGetLocalityQuery(
 		{ eid: Number(eid), index, label: label as VertexLabelName, page },
 		{ skip: !valid },

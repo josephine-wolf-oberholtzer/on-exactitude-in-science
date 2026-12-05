@@ -6,8 +6,8 @@ import { TopBar } from "../features/topbar/TopBar";
 export const Layout = () => {
 	return (
 		<>
-            <TopBar />
-            <SideBar />
+			<TopBar />
+			<SideBar />
 			<Container component="main" sx={{ py: 3 }}>
 				<Outlet />
 			</Container>

@@ -88,7 +88,9 @@ export const Search = () => {
 					if (result === null) return;
 					setInputValue("");
 					navigate(
-						`/${result.label}/${result.id}${result.index ? `?index=${result.index}` : ""}`,
+						result.label === "track"
+							? `/release/${result.id}/track/${result.index}`
+							: `/${result.label}/${result.id}`,
 					);
 				}}
 				onInputChange={(_event, newInputValue) => setInputValue(newInputValue)}
@@ -97,7 +99,9 @@ export const Search = () => {
 				renderInput={(params) => (
 					<TextField
 						{...params}
+						fullWidth
 						label="Search"
+						size="small"
 						slotProps={{
 							...params.slotProps,
 							input: {
@@ -112,6 +116,7 @@ export const Search = () => {
 								),
 							},
 						}}
+						variant="outlined"
 					/>
 				)}
 				renderOption={({ key, ...props }, option) => (

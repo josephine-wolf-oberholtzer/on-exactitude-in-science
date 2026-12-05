@@ -11,6 +11,8 @@ export const routes: RouteObject[] = [
 				index: true,
 			},
 			{ element: <Locality />, path: ":label/:eid" },
+			// A track shares its release's ID, so it is addressed by its index
+			{ element: <Locality />, path: "release/:eid/track/:index" },
 			{
 				element: <Typography variant="h5">Page not found</Typography>,
 				path: "*",

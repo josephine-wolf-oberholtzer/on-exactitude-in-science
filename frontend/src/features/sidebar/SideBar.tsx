@@ -1,6 +1,7 @@
 import Drawer from "@mui/material/Drawer";
 import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
+import { frostedGlass } from "../../app/frostedGlass";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { toggleSidebar } from "../ui/uiSlice";
 
@@ -11,7 +12,7 @@ export const SideBar = () => {
 		<Drawer
 			onClose={() => dispatch(toggleSidebar())}
 			open={sidebarOpen}
-			slotProps={{ paper: { sx: { p: 2, width: 280 } } }}
+			slotProps={{ paper: { sx: { ...frostedGlass, p: 2, width: 280 } } }}
 			variant="persistent"
 		>
 			<Toolbar />

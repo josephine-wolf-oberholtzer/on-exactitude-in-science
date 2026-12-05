@@ -42,12 +42,32 @@ describe("Locality", () => {
 		);
 	});
 
+	it("loads a track from its release URL", async () => {
+		const fetch = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValue(jsonResponse(locality));
+		renderApp("/release/42/track/9");
+		expect(
+			await screen.findByRole("heading", { name: "Björk" }),
+		).toBeInTheDocument();
+		expect(String((fetch.mock.calls[0][0] as Request).url)).toContain(
+			"/locality/?eid=42&index=9&label=track&page=1",
+		);
+	});
+
 	it("shows an error when the entity is not found", async () => {
 		vi.spyOn(globalThis, "fetch").mockResolvedValue(
 			jsonResponse({ detail: "No artist 42" }, 404),
 		);
 		renderApp("/artist/42");
 		expect(await screen.findByText(/could not load/i)).toBeInTheDocument();
+	});
+
+	it("rejects a track outside of its release URL", () => {
+		const fetch = vi.spyOn(globalThis, "fetch");
+		renderApp("/track/42");
+		expect(screen.getByText(/not a valid entity/i)).toBeInTheDocument();
+		expect(fetch).not.toHaveBeenCalled();
 	});
 
 	it("rejects an unknown label without calling the API", () => {
