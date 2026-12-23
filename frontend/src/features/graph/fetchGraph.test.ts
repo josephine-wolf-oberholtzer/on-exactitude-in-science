@@ -33,7 +33,9 @@ describe("fetchGraph", () => {
 	});
 
 	it("falls back to a generic message for a failure without detail", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse({}, 500));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+			jsonResponse({}, 500),
+		);
 		const store = setupStore();
 		await store.dispatch(fetchGraph({ eid: 42, label: "artist" }));
 		expect(store.getState().ui.snackbar).toEqual({

@@ -64,7 +64,9 @@ const locality = {
 };
 
 const mockApi = () =>
-	vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(locality));
+	vi
+		.spyOn(globalThis, "fetch")
+		.mockImplementation(async () => jsonResponse(locality));
 
 const requestedUrl = (fetch: ReturnType<typeof vi.spyOn>, call: number) =>
 	String((fetch.mock.calls[call][0] as Request).url);
@@ -223,9 +225,12 @@ describe("SideBar countries, labels and roles", () => {
 		await userEvent.click(filterIcon("Member Of"));
 		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 		expect(requestedUrl(fetch, 1)).toContain("roles=Member+Of");
-		// Selected now, so no longer a suggestion
-		expect(chip("Member Of")).toHaveAttribute("aria-pressed", "true");
-		expect(badgeOf("Member Of")).toHaveTextContent("0");
+		// Selected now, so no longer a suggestion. The page draws it a moment after
+		// the request goes out, so wait for it rather than look at once.
+		await vi.waitFor(() => {
+			expect(chip("Member Of")).toHaveAttribute("aria-pressed", "true");
+			expect(badgeOf("Member Of")).toHaveTextContent("0");
+		});
 	});
 });
 
@@ -610,10 +615,13 @@ describe("SideBar operator switch", () => {
 			await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 			expect(router.state.location.search).toBe(`?${name}_op=and`);
 			expect(requestedUrl(fetch, 1)).toContain(`${name}_op=and`);
+			// Click it again only once the page shows it on: it flips what it shows,
+			// and until it is redrawn that is still off
+			await vi.waitFor(() => expect(toggle()).toBeChecked());
 			await userEvent.click(toggle());
 			// Back to the first request, which is cached
 			await vi.waitFor(() => expect(router.state.location.search).toBe(""));
-			expect(toggle()).not.toBeChecked();
+			await vi.waitFor(() => expect(toggle()).not.toBeChecked());
 		},
 	);
 
@@ -669,10 +677,11 @@ describe("SideBar main releases only", () => {
 		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 		expect(router.state.location.search).toBe("?main_releases_only=false");
 		expect(requestedUrl(fetch, 1)).toContain("main_releases_only=false");
-		expect(box()).not.toBeChecked();
+		// Click it again only once the page shows it off, which is a redraw after the URL
+		await vi.waitFor(() => expect(box()).not.toBeChecked());
 		await userEvent.click(box());
 		await vi.waitFor(() => expect(router.state.location.search).toBe(""));
-		expect(box()).toBeChecked();
+		await vi.waitFor(() => expect(box()).toBeChecked());
 	});
 
 	it("starts over at the first page", async () => {

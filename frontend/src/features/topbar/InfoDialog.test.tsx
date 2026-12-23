@@ -6,7 +6,7 @@ import { findTitle, jsonResponse, renderApp } from "../../test/render";
 afterEach(() => vi.restoreAllMocks());
 
 const open = async () => {
-	vi.spyOn(globalThis, "fetch").mockResolvedValue(
+	vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
 		jsonResponse({
 			countries: [],
 			edge_counts: {},

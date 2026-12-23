@@ -7,7 +7,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("Search", () => {
 	it("shows the year, release title and position of releases and tracks in the results", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
 			jsonResponse({
 				results: [
 					{ id: 1, index: 0, label: "artist", name: "Björk", url: "/" },
@@ -64,7 +64,7 @@ describe("Search", () => {
 		try {
 			const fetch = vi
 				.spyOn(globalThis, "fetch")
-				.mockResolvedValue(jsonResponse({ results: [] }));
+				.mockImplementation(async () => jsonResponse({ results: [] }));
 			// No pause of its own between keystrokes: only the timers advanced here
 			const user = userEvent.setup({
 				advanceTimers: (ms) => vi.advanceTimersByTime(ms),

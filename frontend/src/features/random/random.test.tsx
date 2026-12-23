@@ -32,7 +32,7 @@ const mockApi = (random: Response | (() => Response)) =>
 	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
 		const url = new URL((input as Request).url, "http://localhost");
 		if (url.pathname.endsWith("/random/")) {
-			return typeof random === "function" ? random() : random;
+			return typeof random === "function" ? random() : random.clone();
 		}
 		return jsonResponse(locality("Björk"));
 	});
