@@ -117,10 +117,15 @@ async def test_locality_logs_explain_analyze_when_enabled(
     loaded_engine: AsyncEngine,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    entity = (await client.get("/random/", params={"label": "artist"})).json()
+    # An artist with nothing but junk neighbors, which are left out, has an empty
+    # page, and then there are no neighbors to look up: so pick one with some
+    busiest = await _busiest_artist(client)
+    if busiest["pagination"]["total"] < 1:
+        pytest.skip("No artist in the test data has a neighbor")
+    eid = next(v["eid"] for v in busiest["vertices"] if v["id"] == busiest["id"])
     with caplog.at_level(logging.DEBUG, logger="maps.explain"):
         response = await client.get(
-            "/locality/", params={"eid": entity["id"], "label": "artist"}
+            "/locality/", params={"eid": eid, "label": "artist"}
         )
     assert response.status_code == 200
     explained = _explained(caplog)
