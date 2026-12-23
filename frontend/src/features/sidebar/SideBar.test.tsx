@@ -64,7 +64,9 @@ const locality = {
 };
 
 const mockApi = () =>
-	vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(locality));
+	vi
+		.spyOn(globalThis, "fetch")
+		.mockImplementation(async () => jsonResponse(locality));
 
 const requestedUrl = (fetch: ReturnType<typeof vi.spyOn>, call: number) =>
 	String((fetch.mock.calls[call][0] as Request).url);

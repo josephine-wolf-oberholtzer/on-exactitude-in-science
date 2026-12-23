@@ -35,7 +35,7 @@ describe("Graph", () => {
 	it("loads the center and its neighbors into the store", async () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(jsonResponse(locality));
+			.mockImplementation(async () => jsonResponse(locality));
 		const { store } = renderApp("/artist/42");
 		await findTitle("Björk");
 		expect(store.getState().graph.vertices).toHaveLength(2);
@@ -48,7 +48,9 @@ describe("Graph", () => {
 
 	it("titles the tab with the center's name, and puts the site's title back on leaving", async () => {
 		document.title = "On Exactitude in Science";
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(locality));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+			jsonResponse(locality),
+		);
 		const { router } = renderApp("/artist/42");
 		await findTitle("Björk");
 		await act(() => router.navigate("/random/nope"));
@@ -58,7 +60,9 @@ describe("Graph", () => {
 	});
 
 	it("shows no list or heading over the graph, which is for the graph", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(jsonResponse(locality));
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+			jsonResponse(locality),
+		);
 		renderApp("/artist/42");
 		await findTitle("Björk");
 		expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -69,7 +73,7 @@ describe("Graph", () => {
 	});
 
 	it("pages through a graph that has more than one page", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
 			jsonResponse({
 				...locality,
 				pagination: { page: 1, page_count: 3, page_size: 1, total: 3 },
@@ -84,7 +88,7 @@ describe("Graph", () => {
 	it("loads a track from its release URL", async () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(jsonResponse(locality));
+			.mockImplementation(async () => jsonResponse(locality));
 		renderApp("/release/42/track/9");
 		await findTitle("Björk");
 		expect(requestedUrl(fetch)).toContain(
@@ -95,7 +99,7 @@ describe("Graph", () => {
 	it("passes the page along", async () => {
 		const fetch = vi
 			.spyOn(globalThis, "fetch")
-			.mockResolvedValue(jsonResponse(locality));
+			.mockImplementation(async () => jsonResponse(locality));
 		renderApp("/artist/42?page=3");
 		await findTitle("Björk");
 		expect(requestedUrl(fetch)).toContain("page=3");
@@ -117,7 +121,7 @@ describe("Graph", () => {
 	});
 
 	it("opens a snackbar and keeps the previous graph on failure", async () => {
-		vi.spyOn(globalThis, "fetch").mockResolvedValue(
+		vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
 			jsonResponse({ detail: "No artist 42" }, 404),
 		);
 		const { store } = renderApp("/artist/42", {
