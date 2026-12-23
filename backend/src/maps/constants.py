@@ -13,6 +13,7 @@ class EdgeLabel(enum.StrEnum):
     MEMBER_OF = "Member Of"
     RELEASED_BY = "Released By"
     RELEASED_ON = "Released On"
+    SERIALIZED_IN = "Serialized In",
     SUBRELEASE_OF = "Subrelease Of"
     SUBSIDIARY_OF = "Subsidiary Of"
 
