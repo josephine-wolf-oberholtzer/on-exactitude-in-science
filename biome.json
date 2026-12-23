@@ -1,0 +1,12 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": {
+    "includes": [
+      "frontend/**",
+      "!**/node_modules",
+      "!**/dist",
+      "!frontend/src/api/schema.d.ts",
+      "!frontend/openapi.json"
+    ]
+  }
+}

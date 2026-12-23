@@ -1,70 +1,75 @@
 # on-exactitude-in-science
-Map of the World
+
+A map of the musical world, after the Juan Luis Borges story of the same name.
 
 <img src="screenshot.png" />
 
-## Quickstart
+This is an explorer for the [Discogs](https://www.discogs.com) database as a
+graph.
 
-Fetch the Discogs dataset:
+Artists, releases, masters, tracks and companies are vertices, and the credits
+that join them are edges.
 
-```
-make fetch-dataset
-```
+Pick an entity and see its neighborhood, narrow it by genre, style, format,
+country, label, role and year, and double-click through to another.
 
-Pull and build Docker images:
+- `backend/`: FastAPI and PostgreSQL, with the loader for the Discogs dump
+- `frontend/`: React, MUI and Redux Toolkit, with the graph drawn in three.js
 
-```
-docker-compose pull
-docker-compose build
-```
+## Data
 
-Bring JanusGraph online and populate it:
+The [Discogs monthly data dumps](https://data.discogs.com), which are
+CC0-licensed: `artists`, `labels`, `masters` and `releases` XML files, loaded
+into two tables, `vertices` and `edges`. The full December 2026 dump makes about
+210 million vertices and 1 billion edges, about 215 GB in Postgres, and takes
+about a day to load. `--limit` loads a subset.
 
-```
-make LIMIT=10000 load-from-scratch
-```
+## Run locally
 
-Bring the API container online:
+You need Docker, [uv](https://docs.astral.sh/uv/) and Node.
 
-```
-docker-compose up -d api
-```
-
-Build the GUI:
-
-```
-make build-gui
-```
-
-Bring the GUI container online:
-
-```
-docker-compose up -d gui
+```sh
+make fetch-dataset   # fetch the Discogs dump into data/ (several GB)
+make build-backend   # pull and build the images
+make up-backend      # bring up Postgres, and the API on :9090
+make migrate         # create the Postgres schema
+make load-subset     # load LIMIT=10000 entities of each type
+make up-frontend     # bring up the dev server on http://localhost:5173
 ```
 
-Now you can visit localhost:8080 to see.
+`make up` is `up-backend`, `migrate` and `up-frontend` in one, for a database
+that is loaded already.
 
-## Debugging
+`make load` loads everything, which is large: give
+Docker plenty of memory and disk, and be prepared to wait most of a day.
 
-Pull up a Gremlin console in Docker:
+Set `DATASET_YEAR`, `DATASET_MONTH` and
+`DATASET_DAY` to fetch another month's dump, and `LIMIT` for a different sample.
 
-```
-docker exec -it $(docker-compose ps --quiet janusgraph) ./bin/gremlin.sh
-```
+`make build` builds the frontend bundle too, which the `frontend` container in
+`docker-compose.yml` serves on :8080. The dev server proxies `/api` to the
+backend.
 
-... or in Kubernetes:
+## Tests
 
-```
-kubectl exec -tic janusgraph $(kubectl get pods --selector=app=janusgraph -o jsonpath="{.items[0].metadata.name}") -- ./bin/gremlin.sh
-```
-
-... then run the following:
-
-```
-:remote connect tinkerpop.server conf/remote.yaml session
-:remote console
+```sh
+make test-backend    # needs Docker, for a throwaway Postgres
+make test-frontend
 ```
 
+## Linting and formatting
+
+[pre-commit](https://pre-commit.com) runs Ruff on `backend/`, Biome on
+`frontend/`, `uv lock`, [zizmor](https://github.com/zizmorcore/zizmor) on the
+workflows and some general file checks. Install it once, and it runs on each
+commit:
+
+```sh
+uv tool install pre-commit
+pre-commit install
+pre-commit run --all-files   # everything, not only what is staged
 ```
-job = graph.compute().program(PageRankVertexProgram.build().property("page_rank").create()).result(GraphComputer.ResultGraph.ORIGINAL).persist(GraphComputer.Persist.VERTEX_PROPERTIES).submit()
-```
+
+Type checking is not part of it: run `uv run mypy src tests` in `backend/` and
+`npx tsc -b` in `frontend/`. See `frontend/README.md` for the frontend's own
+scripts and for regenerating the API types.
