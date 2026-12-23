@@ -648,6 +648,7 @@ class Release(Entity):
     is_main_release: bool = dataclasses.field(default=False)
     labels: list[Company] = dataclasses.field(default_factory=list)
     master_id: int | None = None
+    series: list[Company] = dataclasses.field(default_factory=list)
     styles: list[str] = dataclasses.field(default_factory=list)
     tracks: list[Track] = dataclasses.field(default_factory=list)
     videos: list[VideoDict] | None = None
@@ -745,6 +746,20 @@ class Release(Entity):
         if (master_id := element.findtext("master_id")) is not None:
             return int(master_id)
         return None
+
+    @classmethod
+    def _get_series(cls, element: lxml.etree._Element) -> list[Company]:
+        series_labels: set[Company] = set()
+        for series in xml.find_list(element, "series"):
+            if not (series_id_text := series.get("id")):
+                continue
+            series_labels.add(
+                Company(
+                    id=int(series_id_text),
+                    name=series.get("name") or "",
+                )
+            )
+        return sorted(series_labels, key=lambda x: x.id)
 
     @classmethod
     def _get_styles(cls, element: lxml.etree._Element) -> list[str]:
@@ -849,6 +864,7 @@ class Release(Entity):
             labels=cls._get_labels(element),
             master_id=cls._get_master_id(element),
             name=element.findtext("title") or "",
+            series=cls._get_series(element),
             styles=cls._get_styles(element),
             tracks=cls._get_tracks(element, int(element.get("id") or "")),
             videos=cls._get_videos(element),
@@ -888,6 +904,15 @@ class Release(Entity):
                     that=label,
                 )
                 for label in self.labels
+            ),
+            *(
+                self.build_edge_dict(
+                    dataset=dataset,
+                    direction=Direction.THIS_TO_THAT,
+                    name=EdgeLabel.SERIALIZED_IN,
+                    that=series,
+                )
+                for series in self.series
             ),
             *(
                 extra_artist.build_edge_dict(
