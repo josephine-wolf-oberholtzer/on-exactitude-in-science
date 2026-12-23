@@ -1,6 +1,6 @@
 # on-exactitude-in-science
 
-A map of the musical world, after the Juan Luis Borges story of the same name.
+A map of the musical world, after the Jorge Luis Borges story of the same name.
 
 <img src="screenshot.png" />
 
