@@ -41,6 +41,18 @@ export interface GraphLayer {
 	/** The edge under the cursor, by its place in the layout, or -1 for none. */
 	setHoveredEdge?(index: number): void;
 	/**
+	 * The vertex whose videos icon is under the cursor, by its place in the layout,
+	 * or -1 for none.
+	 */
+	setHoveredIcon?(index: number): void;
+	/**
+	 * The vertex whose videos icon, if it is shown and can be clicked, is at a
+	 * world point, by its place in the layout, or -1 for none.
+	 *
+	 * @param pixel How big a pixel is in world units
+	 */
+	iconAt?(x: number, y: number, pixel: number): number;
+	/**
 	 * What is highlighted, by its place in the layout: the vertices, and the edges.
 	 * After ``setLayout``, there is none.
 	 */
@@ -79,6 +91,7 @@ export class GraphController {
 	#hasGraph = false;
 	#hovered = -1;
 	#hoveredEdge = -1;
+	#hoveredIcon = -1;
 	#highlightedEdgeKeys: readonly string[] = [];
 	#highlightedVertexIds: readonly string[] = [];
 	#selection: GraphSelection | null = null;
@@ -208,6 +221,29 @@ export class GraphController {
 			layer.setHoveredEdge?.(index);
 		}
 		this.renderer.requestRender();
+	}
+
+	/** Mark a vertex's videos icon as under the cursor, by its place in the layout, or none with -1. */
+	setHoveredIcon(index: number): void {
+		if (index === this.#hoveredIcon) {
+			return;
+		}
+		this.#hoveredIcon = index;
+		for (const layer of this.#layers) {
+			layer.setHoveredIcon?.(index);
+		}
+		this.renderer.requestRender();
+	}
+
+	/** The vertex whose videos icon is at a world point, by its place in the layout, or -1 */
+	iconAt(x: number, y: number, pixel: number): number {
+		for (const layer of this.#layers) {
+			const index = layer.iconAt?.(x, y, pixel) ?? -1;
+			if (index >= 0) {
+				return index;
+			}
+		}
+		return -1;
 	}
 
 	/** Light up vertices, by ID, and edges, by key. Those not in the graph are left out. */
@@ -370,6 +406,7 @@ export class GraphController {
 		// Its places in the layout mean nothing in the new one
 		this.#hovered = -1;
 		this.#hoveredEdge = -1;
+		this.#hoveredIcon = -1;
 		for (const layer of this.#layers) {
 			layer.setLayout?.(this.simulation.layout, change);
 		}

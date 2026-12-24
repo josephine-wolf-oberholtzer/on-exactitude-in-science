@@ -54,6 +54,7 @@ afterEach(() => {
 const setup = (
 	onOpenVertex?: (id: string) => void,
 	onSelect?: (selection: GraphSelection | null) => void,
+	onOpenVideos?: (id: string) => void,
 ) => {
 	const controller = new GraphController(
 		sizedContainer(WIDTH, HEIGHT),
@@ -64,6 +65,7 @@ const setup = (
 	controller.renderer.setView({ x: 0, y: 0, zoom: 1 });
 	const interaction = new GraphInteraction(controller, {
 		onOpenVertex,
+		onOpenVideos,
 		onSelect,
 	});
 	const canvas = controller.renderer.canvas;
@@ -638,6 +640,60 @@ describe("GraphInteraction", () => {
 			pointer(canvas, "pointerdown", EMPTY.x, EMPTY.y);
 			pointer(canvas, "pointermove", EMPTY.x + 50, EMPTY.y);
 			expect(controller.renderer.view).toBe(view);
+		});
+	});
+
+	describe("videos icon", () => {
+		// A layer with an icon at world (100, 100), which is at (500, 400) on the screen
+		const withIcon = () => {
+			const onOpenVideos = vi.fn();
+			const onSelect = vi.fn();
+			const made = setup(undefined, onSelect, onOpenVideos);
+			const setHoveredIcon = vi.fn();
+			made.controller.addLayer({
+				iconAt: (x, y) => (Math.hypot(x - 100, y - 100) <= 10 ? 1 : -1),
+				setHoveredIcon,
+			});
+			return { ...made, onOpenVideos, onSelect, setHoveredIcon };
+		};
+
+		it("is hovered over, with the pointer cursor, and not once the pointer leaves it", () => {
+			const { canvas, setHoveredIcon } = withIcon();
+			pointer(canvas, "pointermove", 500, 400);
+			expect(setHoveredIcon).toHaveBeenLastCalledWith(1);
+			expect(canvas.style.cursor).toBe("pointer");
+			pointer(canvas, "pointermove", 700, 100);
+			expect(setHoveredIcon).toHaveBeenLastCalledWith(-1);
+			expect(canvas.style.cursor).toBe("grab");
+		});
+
+		it("opens the videos of its vertex when clicked, without selecting or panning", () => {
+			const { canvas, controller, onOpenVideos, onSelect } = withIcon();
+			const before = { ...controller.renderer.view };
+			pointer(canvas, "pointerdown", 500, 400);
+			pointer(canvas, "pointerup", 500, 400);
+			expect(onOpenVideos).toHaveBeenCalledWith(
+				controller.simulation.layout.vertexIds[1],
+			);
+			expect(onSelect).not.toHaveBeenCalled();
+			expect(controller.renderer.view).toEqual(before);
+		});
+
+		it("does not open the videos when the press is dragged off", () => {
+			const { canvas, controller, onOpenVideos } = withIcon();
+			const before = { ...controller.renderer.view };
+			pointer(canvas, "pointerdown", 500, 400);
+			pointer(canvas, "pointermove", 560, 400);
+			pointer(canvas, "pointerup", 560, 400);
+			expect(onOpenVideos).not.toHaveBeenCalled();
+			expect(controller.renderer.view).toEqual(before);
+		});
+
+		it("is not opened by a click that is not on it", () => {
+			const { canvas, onOpenVideos } = withIcon();
+			pointer(canvas, "pointerdown", 700, 100);
+			pointer(canvas, "pointerup", 700, 100);
+			expect(onOpenVideos).not.toHaveBeenCalled();
 		});
 	});
 });

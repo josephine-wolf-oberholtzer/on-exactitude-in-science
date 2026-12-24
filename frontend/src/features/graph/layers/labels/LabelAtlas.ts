@@ -31,6 +31,13 @@ export const LABEL_HEIGHT = 20;
 export const MAX_TEXT_WIDTH = 220;
 /** Of the atlas, in bitmap pixels, at a scale of 1. At greater scales, it is larger, to hold as many labels. */
 export const ATLAS_SIZE = 2048;
+/**
+ * Of an icon's glyph, without its outline or halo, in CSS pixels. Its cell is
+ * ``LABEL_HEIGHT`` square, which leaves 3 pixels round it for those.
+ */
+export const ICON_GLYPH = 14;
+/** What an icon's path is drawn in, as in the Material icons */
+const ICON_VIEWBOX = 24;
 /** The part of the atlas that labels can be counted on to fill, given the room lost at the end of each row */
 const USABLE = 0.75;
 
@@ -121,6 +128,29 @@ export class LabelAtlas {
 			return cached;
 		}
 		const { text, width } = this.#prepare(name);
+		return this.#place(name, width, (x, y) => this.#draw(text, x, y));
+	}
+
+	/**
+	 * An icon, drawn from a Material icon's path, in white with the outline that
+	 * labels have. Its entry is ``LABEL_HEIGHT`` square, and the glyph in it is
+	 * ``ICON_GLYPH`` wide, in the middle. Like a label, it is gone if the atlas is
+	 * cleared.
+	 */
+	icon(name: string, path: string, { halo = false } = {}): AtlasEntry {
+		const key = `\u0000icon:${halo ? "halo:" : ""}${name}`;
+		return (
+			this.#entries.get(key) ??
+			this.#place(key, LABEL_HEIGHT, (x, y) => this.#drawIcon(path, x, y, halo))
+		);
+	}
+
+	/** Room for a label that wide, and the entry for it, once ``draw`` has put it there */
+	#place(
+		key: string,
+		width: number,
+		draw: (x: number, y: number) => void,
+	): AtlasEntry {
 		const bitmapWidth = Math.ceil(width * this.#scale);
 		if (this.#x + bitmapWidth > this.dimension) {
 			this.#x = 0;
@@ -132,7 +162,7 @@ export class LabelAtlas {
 		const x = this.#x;
 		const y = this.#y;
 		this.#x += bitmapWidth;
-		this.#draw(text, x, y);
+		draw(x, y);
 		const entry = {
 			height: LABEL_HEIGHT,
 			u0: x / this.dimension,
@@ -141,9 +171,36 @@ export class LabelAtlas {
 			v1: 1 - (y + this.#rowHeight) / this.dimension,
 			width,
 		};
-		this.#entries.set(name, entry);
+		this.#entries.set(key, entry);
 		this.dirty = true;
 		return entry;
+	}
+
+	#drawIcon(path: string, x: number, y: number, halo: boolean): void {
+		const context = this.#context;
+		const s = this.#scale;
+		const unit = (ICON_GLYPH * s) / ICON_VIEWBOX;
+		context.save();
+		context.translate(
+			x + ((LABEL_HEIGHT - ICON_GLYPH) / 2) * s,
+			y + ((LABEL_HEIGHT - ICON_GLYPH) / 2) * s,
+		);
+		context.scale(unit, unit);
+		const shape = new Path2D(path);
+		context.lineJoin = "round";
+		if (halo) {
+			// A white ring just outside the outline, 5 pixels wide, so 1 pixel shows
+			context.lineWidth = (5 * s) / unit;
+			context.strokeStyle = "#ffffff";
+			context.stroke(shape);
+		}
+		// The labels' outline, 3 pixels wide, in the path's units
+		context.lineWidth = (3 * s) / unit;
+		context.strokeStyle = "rgba(0, 0, 0, 0.85)";
+		context.fillStyle = "#ffffff";
+		context.stroke(shape);
+		context.fill(shape);
+		context.restore();
 	}
 
 	/**

@@ -1,4 +1,5 @@
 import ArrowForwardIosRoundedIcon from "@mui/icons-material/ArrowForwardIosRounded";
+import LaunchIcon from "@mui/icons-material/Launch";
 import SwapHorizRoundedIcon from "@mui/icons-material/SwapHorizRounded";
 import YouTubeIcon from "@mui/icons-material/YouTube";
 import Box from "@mui/material/Box";
@@ -11,10 +12,10 @@ import type { LocalityResponse } from "../../api/api";
 import { dropShadow, frostedGlass } from "../../app/frostedGlass";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { discogsUrl } from "./discogsUrl";
-import { entityPath } from "./entityPath";
 import { openPlaylist } from "./playlistSlice";
 import { selectSelectedEntity } from "./selectedEntity";
 import { ALIAS_OF } from "./simulation/input";
+import { vertexPlaylist } from "./vertexPlaylist";
 
 type Vertex = LocalityResponse["vertices"][number];
 
@@ -94,6 +95,11 @@ const VertexCaption = ({
 			underline="hover"
 		>
 			{vertex.name}
+			{/* In the link, so it is a part of what is clicked, after the name */}
+			<LaunchIcon
+				aria-hidden
+				sx={{ fontSize: "0.85em", ml: 0.5, verticalAlign: "-0.1em" }}
+			/>
 		</Link>
 	);
 	return (
@@ -140,18 +146,12 @@ const VertexCaption = ({
 					<IconButton
 						aria-label="Videos"
 						data-tour="videos"
-						onClick={() =>
-							dispatch(
-								openPlaylist({
-									artists: vertex.artists,
-									label: vertex.label,
-									name: vertex.name,
-									path: entityPath({ ...vertex, id: vertex.eid }),
-									videos: vertex.videos ?? [],
-									year: vertex.year,
-								}),
-							)
-						}
+						onClick={() => {
+							const playlist = vertexPlaylist(vertex);
+							if (playlist) {
+								dispatch(openPlaylist(playlist));
+							}
+						}}
 						size="small"
 						// The caption lets the graph have its pointer, but for its controls
 						sx={{

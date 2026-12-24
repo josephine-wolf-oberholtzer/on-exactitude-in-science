@@ -8,14 +8,20 @@ import { dropShadow, frostedGlass } from "../../app/frostedGlass";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { EntityCaption } from "./EntityCaption";
 import type { GraphController } from "./GraphController";
-import { select, selectGraphSelection } from "./graphSlice";
+import {
+	select,
+	selectGraphSelection,
+	selectGraphVertices,
+} from "./graphSlice";
 import { setViewport } from "./graphViewport";
 import { selectHighlightedEntities } from "./highlightedEntities";
+import { openPlaylist } from "./playlistSlice";
 import type { GraphSelection } from "./selection";
 import {
 	selectSimulationEdges,
 	selectSimulationVertices,
 } from "./simulation/selectors";
+import { vertexPlaylist } from "./vertexPlaylist";
 
 /** Whether this browser can make a WebGL context at all. */
 const webglAvailable = (): boolean =>
@@ -30,6 +36,7 @@ const startController = async (
 	container: HTMLElement,
 	onOpenVertex: (id: string) => void,
 	onSelect: (selection: GraphSelection | null) => void,
+	onOpenVideos: (id: string) => void,
 ): Promise<GraphController> => {
 	const [
 		{ GraphController },
@@ -50,7 +57,7 @@ const startController = async (
 	controller.addLayer(new EdgeLayer(controller.scene));
 	controller.addLayer(new VertexLayer(controller.scene));
 	controller.addLayer(new LabelLayer(controller.scene));
-	new GraphInteraction(controller, { onOpenVertex, onSelect });
+	new GraphInteraction(controller, { onOpenVertex, onOpenVideos, onSelect });
 	return controller;
 };
 
@@ -75,8 +82,15 @@ export const GraphCanvas = ({ onOpenVertex }: GraphCanvasProps) => {
 	const highlighted = useAppSelector(selectHighlightedEntities);
 	const dispatch = useAppDispatch();
 	// What a controller that is still loading should be given when it is ready
-	const latest = useRef({ edges, highlighted, selection, vertices });
-	latest.current = { edges, highlighted, selection, vertices };
+	const graphVertices = useAppSelector(selectGraphVertices);
+	const latest = useRef({
+		edges,
+		graphVertices,
+		highlighted,
+		selection,
+		vertices,
+	});
+	latest.current = { edges, graphVertices, highlighted, selection, vertices };
 	// The same, for the callback, which is new every render
 	const open = useRef(onOpenVertex);
 	open.current = onOpenVertex;
@@ -91,6 +105,13 @@ export const GraphCanvas = ({ onOpenVertex }: GraphCanvasProps) => {
 			container.current,
 			(id) => open.current?.(id),
 			(selected) => dispatch(select(selected)),
+			(id) => {
+				const vertex = latest.current.graphVertices.find((v) => v.id === id);
+				const playlist = vertex ? vertexPlaylist(vertex) : null;
+				if (playlist) {
+					dispatch(openPlaylist(playlist));
+				}
+			},
 		).then(
 			(started) => {
 				if (cancelled) {

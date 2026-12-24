@@ -12,7 +12,7 @@ import {
 } from "three";
 import type { GraphLayer } from "../GraphController";
 import type { Layout } from "../simulation/GraphSimulation";
-import { LABEL_HEIGHT, LabelAtlas } from "./labels/LabelAtlas";
+import { ICON_GLYPH, LABEL_HEIGHT, LabelAtlas } from "./labels/LabelAtlas";
 import { chooseLabels, labelRect, type Rect } from "./labels/placement";
 import {
 	FADE_FRAMES,
@@ -21,7 +21,7 @@ import {
 	VIEW_MOVE_PIXELS,
 	VIEW_ZOOM_RATIO,
 } from "./labels/settings";
-import { labelReach, MIN_CORE_PIXELS } from "./VertexLayer";
+import { CORE_RADIUS, labelReach, MIN_CORE_PIXELS } from "./VertexLayer";
 
 /** Space between a vertex and the start of its label, in pixels */
 export const GAP_PIXELS = 3;
@@ -36,6 +36,18 @@ export const RENDER_ORDER = 2;
  * while it is hovered or selected
  */
 export const MORE_MARK = "+";
+/**
+ * The path of Material UI's "YouTube" icon, drawn instead of the mark for a
+ * vertex that has videos
+ */
+export const VIDEOS_ICON_PATH =
+	"M10 15l5.19-3L10 9v6m11.56-7.83c.13.47.22 1.1.28 1.9.07.8.1 1.49.1 2.09L22 12c0 2.19-.16 3.8-.44 4.83-.25.9-.83 1.48-1.73 1.73-.47.13-1.33.22-2.65.28-1.3.07-2.49.1-3.59.1L12 19c-4.19 0-6.8-.16-7.83-.44-.9-.25-1.48-.83-1.73-1.73-.13-.47-.22-1.1-.28-1.9-.07-.8-.1-1.49-.1-2.09L2 12c0-2.19.16-3.8.44-4.83.25-.9.83-1.48 1.73-1.73.47-.13 1.33-.22 2.65-.28 1.3-.07 2.49-.1 3.59-.1L12 5c4.19 0 6.8.16 7.83.44.9.25 1.48.83 1.73 1.73z";
+/** Smallest the icon is drawn, in pixels, so that it can be made out when the core is small */
+export const MIN_ICON_PIXELS = 15;
+/** How much wider the icon is than a release's core, which it is the size of, before the least */
+export const ICON_SCALE = 1.5;
+/** Pixels beyond the icon that still count as on it */
+export const ICON_HIT_SLOP_PIXELS = 3;
 /** The most such marks at once: one for the hovered vertex, one for the selected */
 const MORE_MARK_CAPACITY = 2;
 
@@ -126,6 +138,14 @@ const allocate = (capacity: number) => {
 	};
 };
 
+/** Where a videos icon is, as a square: its center in the world, and half its side in pixels */
+interface IconBox {
+	half: number;
+	index: number;
+	x: number;
+	y: number;
+}
+
 /** Where the camera was looking, and how close, in pixels for each world unit */
 interface View {
 	x: number;
@@ -170,6 +190,10 @@ export class LabelLayer implements GraphLayer {
 	/** Whether opacities should go to where they are headed at once, rather than fade, as for a new graph */
 	#fresh = true;
 	#hovered = -1;
+	/** The vertex whose videos icon is under the cursor */
+	#hoveredIcon = -1;
+	/** Where the selected vertex's videos icon is, if it is shown, as of the last frame */
+	#icon: IconBox | null = null;
 	#layout: Layout | undefined;
 	/** The most that can be drawn at once, for this layout */
 	#limit = 0;
@@ -244,6 +268,28 @@ export class LabelLayer implements GraphLayer {
 		this.atlas.dispose();
 	}
 
+	/** Whether the videos icon of the vertex at a place in the layout is under the cursor */
+	setHoveredIcon(index: number): void {
+		this.#hoveredIcon = index;
+	}
+
+	/**
+	 * The vertex whose videos icon is at a world point, or -1. Only the selected
+	 * vertex's icon can be clicked, and only while it is shown.
+	 *
+	 * @param pixel How big a pixel is in world units
+	 */
+	iconAt(x: number, y: number, pixel: number): number {
+		const icon = this.#icon;
+		if (icon === null) {
+			return -1;
+		}
+		const reach = (icon.half + ICON_HIT_SLOP_PIXELS) * pixel;
+		return Math.abs(x - icon.x) <= reach && Math.abs(y - icon.y) <= reach
+			? icon.index
+			: -1;
+	}
+
 	setHovered(index: number): void {
 		this.#hovered = index;
 		this.#neighbors = new Set();
@@ -286,6 +332,8 @@ export class LabelLayer implements GraphLayer {
 	setLayout(layout: Layout): void {
 		this.#layout = layout;
 		this.#hovered = -1;
+		this.#hoveredIcon = -1;
+		this.#icon = null;
 		this.#selected = -1;
 		this.#selectedEnds = [];
 		this.#neighbors = new Set();
@@ -326,10 +374,19 @@ export class LabelLayer implements GraphLayer {
 		const geometry = this.mesh.geometry;
 		if (!layout || size.x <= 0 || size.y <= 0 || layout.names.length === 0) {
 			geometry.instanceCount = 0;
+			this.#icon = null;
 			return false;
 		}
-		const { childCounts, hasMore, names, radii, rudders, shapes, vertices } =
-			layout;
+		const {
+			childCounts,
+			hasMore,
+			hasVideos,
+			names,
+			radii,
+			rudders,
+			shapes,
+			vertices,
+		} = layout;
 		const pixel = (camera.right - camera.left) / size.x;
 		this.mesh.material.uniforms.uPixel.value = pixel;
 		const zoom = 1 / pixel;
@@ -416,11 +473,21 @@ export class LabelLayer implements GraphLayer {
 			this.#dirs[2 * i + 1] = dy;
 		}
 
-		// The hovered and selected vertices that have more edges than are shown get a
-		// mark, on the side that is away from their labels. It is not one of the
-		// labels, and does not take room from them.
+		// The hovered and selected vertices that have videos get the icon for them,
+		// and those that have more edges than are shown get a "+", on the side that is
+		// away from their labels, the icon instead of the "+" if both. It is not one
+		// of the labels, and does not take room from them.
 		const marked = [...new Set([this.#hovered, this.#selected])].filter(
-			(i) => i >= 0 && hasMore[i] === 1 && rectOf(i) !== null,
+			(i) =>
+				i >= 0 &&
+				(hasVideos[i] === 1 || hasMore[i] === 1) &&
+				rectOf(i) !== null,
+		);
+		// Half again as wide as the core of a release's circle, which is the least
+		// that its vertex is drawn
+		const iconPixels = Math.max(
+			MIN_ICON_PIXELS,
+			ICON_SCALE * 2 * Math.max(CORE_RADIUS / pixel, MIN_CORE_PIXELS / 2),
 		);
 
 		// Fade toward clear for those with room, and toward the minimum for the rest
@@ -446,6 +513,7 @@ export class LabelLayer implements GraphLayer {
 			size: sizes,
 			uv,
 		} = this.#attributes;
+		let icon: IconBox | null = null;
 		// Drawn last is in front, so the most important are last
 		const last = visible.length - 1;
 		// Drawing a label can clear the atlas, which loses those drawn before, so go again
@@ -484,8 +552,13 @@ export class LabelLayer implements GraphLayer {
 				);
 			});
 			// The marks, after the labels, so in front of them
-			const mark = marked.length > 0 ? this.atlas.get(MORE_MARK) : undefined;
 			marked.forEach((i, n) => {
+				const videos = hasVideos[i] === 1;
+				const mark = videos
+					? this.atlas.icon("videos", VIDEOS_ICON_PATH, {
+							halo: i === this.#selected && i === this.#hoveredIcon,
+						})
+					: this.atlas.get(MORE_MARK);
 				const k = visible.length + n;
 				const [dx, dy] =
 					this.#shown.has(i) || visible.includes(i)
@@ -508,13 +581,32 @@ export class LabelLayer implements GraphLayer {
 					shapes[i],
 					turn,
 				);
-				if (mark) {
-					(sizes.array as Float32Array).set([mark.width, mark.height], 2 * k);
-					(uv.array as Float32Array).set(
-						[mark.u0, mark.v0, mark.u1, mark.v1],
-						4 * k,
-					);
+				// The icon's cell has room round its glyph, so it is drawn larger by that
+				const side = (iconPixels * LABEL_HEIGHT) / ICON_GLYPH;
+				if (videos && i === this.#selected) {
+					// The cell starts a gap past the reach, and the glyph is in its middle
+					const away =
+						Math.max(
+							(reach.array as Float32Array)[k] / pixel,
+							MIN_CORE_PIXELS / 2,
+						) +
+						GAP_PIXELS +
+						side / 2;
+					icon = {
+						half: iconPixels / 2,
+						index: i,
+						x: vertices[2 * i] - dx * away * pixel,
+						y: vertices[2 * i + 1] - dy * away * pixel,
+					};
 				}
+				(sizes.array as Float32Array).set(
+					videos ? [side, side] : [mark.width, mark.height],
+					2 * k,
+				);
+				(uv.array as Float32Array).set(
+					[mark.u0, mark.v0, mark.u1, mark.v1],
+					4 * k,
+				);
 			});
 			if (this.atlas.generation === generation) {
 				break;
@@ -529,6 +621,7 @@ export class LabelLayer implements GraphLayer {
 			this.atlas.dirty = false;
 		}
 		this.#shown = new Set(visible);
+		this.#icon = icon;
 		geometry.instanceCount = visible.length + marked.length;
 		return fading || pending;
 	}

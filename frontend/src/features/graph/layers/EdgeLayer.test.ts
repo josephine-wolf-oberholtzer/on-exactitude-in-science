@@ -24,6 +24,7 @@ const layout = (): Layout => ({
 	radii: Float32Array.of(1, 1, 1),
 	rudders: new Float32Array(6),
 	hasMore: new Uint8Array(3),
+	hasVideos: new Uint8Array(3),
 	shapes: new Uint8Array(3),
 	vertexIds: ["a1", "a2", "a3"],
 	vertexIndex: new Map([

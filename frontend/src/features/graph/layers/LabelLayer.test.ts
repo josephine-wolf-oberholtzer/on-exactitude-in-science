@@ -6,8 +6,8 @@ import {
 import { describe, expect, it } from "vitest";
 import { fakeCanvasFactory } from "../../../test/fakeCanvas";
 import type { Layout } from "../simulation/GraphSimulation";
-import { LabelLayer } from "./LabelLayer";
-import { LABEL_HEIGHT, LabelAtlas } from "./labels/LabelAtlas";
+import { LabelLayer, MIN_ICON_PIXELS, MORE_MARK } from "./LabelLayer";
+import { ICON_GLYPH, LABEL_HEIGHT, LabelAtlas } from "./labels/LabelAtlas";
 import {
 	FADE_FRAMES,
 	MIN_LABEL_OPACITY,
@@ -61,6 +61,7 @@ const layout = (
 		}),
 	),
 	hasMore: new Uint8Array(places.length),
+	hasVideos: new Uint8Array(places.length),
 	shapes: new Uint8Array(places.length),
 	vertexIds: places.map((_, i) => `a${i}`),
 	vertexIndex: new Map(places.map((_, i) => [`a${i}`, i])),
@@ -766,5 +767,104 @@ describe("LabelLayer marks for vertices with more edges", () => {
 		prepare(layer);
 		expect(layer.count).toBe(3);
 		layer.dispose();
+	});
+	describe("videos icon", () => {
+		const withVideos = () => ({
+			...withMore(),
+			hasMore: Uint8Array.of(1, 0, 1),
+			hasVideos: Uint8Array.of(1, 1, 0),
+		});
+
+		it("is drawn for a hovered or selected vertex that has videos, and not otherwise", () => {
+			const { layer } = make();
+			layer.setLayout(withVideos());
+			prepare(layer);
+			expect(layer.count).toBe(3);
+			layer.setHovered(1);
+			prepare(layer);
+			expect(layer.count).toBe(4);
+			layer.setSelected(1);
+			prepare(layer);
+			expect(layer.count).toBe(4);
+			layer.dispose();
+		});
+
+		it("replaces the more mark on a vertex that has both", () => {
+			const { atlas, layer } = make();
+			layer.setLayout(withVideos());
+			layer.setHovered(0);
+			prepare(layer);
+			expect(layer.count).toBe(4);
+			const uv = attribute(layer, "instanceUv").slice(12, 16);
+			const more = atlas.get(MORE_MARK);
+			expect([...uv]).not.toEqual(
+				[more.u0, more.v0, more.u1, more.v1].map(Math.fround),
+			);
+			// And a vertex with more edges only still has the "+"
+			layer.setHovered(2);
+			prepare(layer);
+			const plus = attribute(layer, "instanceUv").slice(12, 16);
+			expect([...plus]).toEqual(
+				[more.u0, more.v0, more.u1, more.v1].map(Math.fround),
+			);
+			layer.dispose();
+		});
+
+		it("can be hit only while its vertex is selected and it is shown", () => {
+			const { layer } = make();
+			layer.setLayout(withVideos());
+			layer.setHovered(1);
+			prepare(layer);
+			expect(layer.iconAt(289, 100, 1)).toBe(-1);
+			layer.setSelected(1);
+			prepare(layer);
+			// On the side opposite the label, which runs right
+			expect(layer.iconAt(289, 100, 1)).toBe(1);
+			expect(layer.iconAt(320, 100, 1)).toBe(-1);
+			expect(layer.iconAt(289, 140, 1)).toBe(-1);
+			layer.setSelected(-1);
+			layer.setHovered(-1);
+			prepare(layer);
+			expect(layer.iconAt(289, 100, 1)).toBe(-1);
+			layer.dispose();
+		});
+
+		it("is drawn with a halo while it is hovered, and not otherwise", () => {
+			const { layer } = make();
+			layer.setLayout(withVideos());
+			layer.setSelected(1);
+			prepare(layer);
+			const plain = [...attribute(layer, "instanceUv").slice(12, 16)];
+			layer.setHoveredIcon(1);
+			prepare(layer);
+			const halo = [...attribute(layer, "instanceUv").slice(12, 16)];
+			expect(halo).not.toEqual(plain);
+			layer.setHoveredIcon(-1);
+			prepare(layer);
+			expect([...attribute(layer, "instanceUv").slice(12, 16)]).toEqual(plain);
+			layer.dispose();
+		});
+
+		it("is as wide as the core of a release's circle, and no smaller than it can be made out", () => {
+			const { layer } = make();
+			layer.setLayout(withVideos());
+			layer.setHovered(0);
+			// Zoomed in, a pixel is a fraction of a world unit, so the core is wide.
+			// Only the first vertex is on the screen, so its mark is the second instance.
+			layer.prepare(camera(0.1, 80, 90), WIDTH, HEIGHT);
+			const near = attribute(layer, "instanceSize").slice(2, 4);
+			expect(near[0]).toBeGreaterThan(
+				MIN_ICON_PIXELS * (LABEL_HEIGHT / ICON_GLYPH),
+			);
+			expect(near[0]).toBeCloseTo(near[1], 6);
+			// Zoomed out, the core is less than a pixel, and the icon stops at its least
+			prepare(layer);
+			const far = attribute(layer, "instanceSize").slice(6, 8);
+			expect(far[0]).toBeCloseTo(
+				MIN_ICON_PIXELS * (LABEL_HEIGHT / ICON_GLYPH),
+				6,
+			);
+			layer.dispose();
+		});
 	});
 });

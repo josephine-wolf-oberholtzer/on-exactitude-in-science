@@ -25,6 +25,7 @@ export const toSimulationVertex = (vertex: Vertex): SimulationVertex => ({
 	childCount: vertex.child_count ?? 0,
 	distance: vertex.distance,
 	hasMore: vertex.has_more ?? false,
+	hasVideos: (vertex.videos?.length ?? 0) > 0,
 	id: vertex.id,
 	name: vertexDisplayName(vertex),
 	shape: shapeOfLabel(vertex.label),

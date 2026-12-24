@@ -149,4 +149,16 @@ describe("LabelAtlas", () => {
 				}),
 		).toThrow();
 	});
+
+	it("draws an icon once, in a square cell, with the outline of a label", () => {
+		const { atlas, context } = make();
+		const entry = atlas.icon("videos", "M0 0h24v24H0z");
+		expect(entry.width).toBe(LABEL_HEIGHT);
+		expect(entry.height).toBe(LABEL_HEIGHT);
+		expect(atlas.icon("videos", "M0 0h24v24H0z")).toBe(entry);
+		expect(context.stroke).toHaveBeenCalledTimes(1);
+		expect(context.fill).toHaveBeenCalledTimes(1);
+		// It does not collide with a label of the same name
+		expect(atlas.get("videos")).not.toBe(entry);
+	});
 });

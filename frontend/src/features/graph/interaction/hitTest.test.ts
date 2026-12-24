@@ -21,6 +21,7 @@ const layout = (
 	radii: Float32Array.from(radii),
 	rudders: new Float32Array(vertices.length),
 	hasMore: new Uint8Array(radii.length),
+	hasVideos: new Uint8Array(radii.length),
 	shapes: new Uint8Array(radii.length),
 	vertexIds: radii.map((_, i) => `a${i}`),
 	vertexIndex: new Map(),

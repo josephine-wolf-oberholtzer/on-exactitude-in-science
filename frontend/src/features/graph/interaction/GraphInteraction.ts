@@ -17,6 +17,8 @@ const CLICK_SLOP_PIXELS = 4;
 export interface GraphInteractionOptions {
 	/** Called with the id of a vertex that was double-clicked */
 	onOpenVertex?: (id: string) => void;
+	/** Called with the id of a vertex whose videos icon was clicked */
+	onOpenVideos?: (id: string) => void;
 	/**
 	 * Called with what was clicked, a vertex or an edge, or with null for the
 	 * background
@@ -28,6 +30,7 @@ type Mode =
 	| { kind: "idle" }
 	| { kind: "pan" }
 	| { kind: "drag"; id: string; pointer: number }
+	| { kind: "icon" }
 	| { kind: "pinch" };
 
 interface Point {
@@ -48,6 +51,9 @@ interface Point {
  *   nothing, by ``onSelect``. A press that moves is a drag, and is not a click, but
  *   what is dragged is selected once it moves.
  * - Double-clicking a vertex opens it, by ``onOpenVertex``.
+ * - The videos icon beside a selected vertex is hovered like a vertex is, and
+ *   clicking it opens the vertex's videos, by ``onOpenVideos``. A press on it does
+ *   not pan or drag.
  *
  * The first thing the user does with the camera ends its following the graph.
  */
@@ -57,16 +63,18 @@ export class GraphInteraction {
 	/** Where the main pointer went down, until it travels too far to be a click */
 	#down: Point | undefined;
 	readonly #onOpenVertex: ((id: string) => void) | undefined;
+	readonly #onOpenVideos: ((id: string) => void) | undefined;
 	readonly #onSelect: ((selection: GraphSelection | null) => void) | undefined;
 	#mode: Mode = { kind: "idle" };
 	readonly #pointers = new Map<number, Point>();
 
 	constructor(
 		controller: GraphController,
-		{ onOpenVertex, onSelect }: GraphInteractionOptions = {},
+		{ onOpenVertex, onOpenVideos, onSelect }: GraphInteractionOptions = {},
 	) {
 		this.#controller = controller;
 		this.#onOpenVertex = onOpenVertex;
+		this.#onOpenVideos = onOpenVideos;
 		this.#onSelect = onSelect;
 		this.#canvas = controller.renderer.canvas;
 		const canvas = this.#canvas;
@@ -130,10 +138,21 @@ export class GraphInteraction {
 		);
 	}
 
-	/** Hover nothing, a vertex, or an edge, by its place in the layout */
-	#hoverOnly(vertex: number, edge = -1): void {
+	/** The vertex whose videos icon is under a point on the screen, by its place in the layout, or -1 */
+	#iconAt(point: Point): number {
+		const world = this.#world(point);
+		return this.#controller.iconAt(
+			world.x,
+			world.y,
+			1 / this.#controller.renderer.view.zoom,
+		);
+	}
+
+	/** Hover nothing, a vertex, an edge, or a vertex's videos icon, by its place in the layout */
+	#hoverOnly(vertex: number, edge = -1, icon = -1): void {
 		this.#controller.setHovered(vertex);
 		this.#controller.setHoveredEdge(edge);
+		this.#controller.setHoveredIcon(icon);
 	}
 
 	#setCursor(hovering = false): void {
@@ -141,13 +160,19 @@ export class GraphInteraction {
 		this.#canvas.style.cursor =
 			kind === "pan" || kind === "drag" || kind === "pinch"
 				? "grabbing"
-				: hovering
+				: hovering || kind === "icon"
 					? "pointer"
 					: "grab";
 	}
 
 	/** Hover whatever is at a point, a vertex before an edge, when no button is down */
 	#hover(point: Point): void {
+		const icon = this.#iconAt(point);
+		if (icon >= 0) {
+			this.#hoverOnly(-1, -1, icon);
+			this.#setCursor(true);
+			return;
+		}
 		const vertex = this.#vertexAt(point);
 		const edge = vertex >= 0 ? -1 : this.#edgeAt(point);
 		this.#hoverOnly(vertex, edge);
@@ -170,6 +195,9 @@ export class GraphInteraction {
 		this.#controller.autoFit = false;
 		if (this.#pointers.size >= 2) {
 			this.#mode = { kind: "pinch" };
+		} else if (this.#iconAt(point) >= 0) {
+			this.#mode = { kind: "icon" };
+			this.#hoverOnly(-1, -1, this.#iconAt(point));
 		} else {
 			const index = this.#vertexAt(point);
 			const { vertexIds } = this.#controller.simulation.layout;
@@ -264,7 +292,24 @@ export class GraphInteraction {
 		) {
 			this.#click(this.#at(event));
 		}
-		if (mode.kind === "drag") {
+		if (
+			event.type === "pointerup" &&
+			this.#pointers.size === 0 &&
+			this.#down !== undefined &&
+			mode.kind === "icon"
+		) {
+			const index = this.#iconAt(this.#at(event));
+			if (index >= 0) {
+				this.#onOpenVideos?.(
+					this.#controller.simulation.layout.vertexIds[index],
+				);
+			}
+		}
+		if (mode.kind === "icon") {
+			if (this.#pointers.size === 0) {
+				this.#mode = { kind: "idle" };
+			}
+		} else if (mode.kind === "drag") {
 			if (event.pointerId === mode.pointer) {
 				this.#controller.releaseVertex(mode.id);
 				this.#mode = { kind: "idle" };

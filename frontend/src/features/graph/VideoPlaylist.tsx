@@ -1,4 +1,5 @@
 import CloseIcon from "@mui/icons-material/Close";
+import RoomIcon from "@mui/icons-material/Room";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
@@ -165,6 +166,11 @@ export const VideoPlaylist = () => {
 								underline="hover"
 							>
 								{playlist.name}
+								{/* In the link, so it is a part of what is clicked, after the name */}
+								<RoomIcon
+									aria-hidden
+									sx={{ fontSize: "0.85em", ml: 0.5, verticalAlign: "-0.1em" }}
+								/>
 							</Link>
 						</Typography>
 						<Overline lift={0.5}>

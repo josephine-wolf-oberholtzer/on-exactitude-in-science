@@ -22,6 +22,8 @@ export interface SimulationVertex {
 	shape?: number;
 	/** Whether it has edges that the graph does not show. Not used by the simulation, but kept for drawing. */
 	hasMore?: boolean;
+	/** Whether it has videos. Not used by the simulation, but kept for drawing. */
+	hasVideos?: boolean;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface Layout {
 	readonly shapes: Uint8Array;
 	/** 1 for each vertex that has edges the graph does not show, and 0 for the rest */
 	readonly hasMore: Uint8Array;
+	/** 1 for each vertex that has videos, and 0 for the rest */
+	readonly hasVideos: Uint8Array;
 	readonly vertexIds: readonly string[];
 	readonly vertexIndex: ReadonlyMap<string, number>;
 	readonly vertices: Float32Array;
@@ -416,6 +420,9 @@ export class GraphSimulation {
 			hasMore: Uint8Array.from(vertexList, (vertex) =>
 				vertex.hasMore ? 1 : 0,
 			),
+			hasVideos: Uint8Array.from(vertexList, (vertex) =>
+				vertex.hasVideos ? 1 : 0,
+			),
 			shapes: Uint8Array.from(vertexList, (vertex) => vertex.shape ?? 0),
 			vertexIds: vertexNodes.map((node) => node.id),
 			vertexIndex,
@@ -470,6 +477,7 @@ function emptyLayout(): Layout {
 		radii: new Float32Array(0),
 		rudders: new Float32Array(0),
 		hasMore: new Uint8Array(0),
+		hasVideos: new Uint8Array(0),
 		shapes: new Uint8Array(0),
 		vertexIds: [],
 		vertexIndex: new Map(),

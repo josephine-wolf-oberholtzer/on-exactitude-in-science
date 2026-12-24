@@ -74,6 +74,13 @@ export const BORDER_PIXELS = HALO_GAP_PIXELS;
  */
 export const SHADOW_PIXELS = 12;
 export const SHADOW_OPACITY = 0.2;
+/**
+ * The shadow of a selected vertex is in the vertex's own color, where the rest
+ * are black: it is this opaque where it starts, and ``SELECTED_SHADOW_SCALE``
+ * times as far reaching
+ */
+export const SELECTED_SHADOW_OPACITY = 0.15;
+export const SELECTED_SHADOW_SCALE = 1.5;
 /** Drawn after the edges, so over them */
 export const RENDER_ORDER = 1;
 
@@ -281,8 +288,9 @@ const VERTEX_SHADER = /* glsl */ `
 		float haloOuter = outer + (${HALO_GAP_PIXELS.toFixed(1)} + ${HALO_PIXELS.toFixed(1)}) * uPixel;
 		float extent = (max(max(instanceHover, instanceSelected), instanceHighlight) > 0.5 ? haloOuter : outer) + 1.5 * uPixel;
 #ifdef SHADOW
-		// Room for the shadow too
-		extent += ${SHADOW_PIXELS.toFixed(1)} * uPixel;
+		// Room for the shadow too, which is larger for the selected
+		extent += ${SHADOW_PIXELS.toFixed(1)} * uPixel
+			* (instanceSelected > 0.5 ? ${SELECTED_SHADOW_SCALE.toFixed(2)} : 1.0);
 #endif
 		vLocal = position.xy * extent;
 		// The same point in a frame that turns with the vertex, whose y axis points
@@ -383,11 +391,20 @@ const FRAGMENT_SHADER = /* glsl */ `
 		float silhouette = vRingOuter > 0.0
 			? outlineDistance(vRingOuter)
 			: solid - ${BORDER_PIXELS.toFixed(1)} * uPixel;
-		float shadow = ${SHADOW_OPACITY.toFixed(2)}
-			* (1.0 - smoothstep(0.0, ${SHADOW_PIXELS.toFixed(1)} * uPixel, silhouette));
+		// Selected, hovered or not, it is in the vertex's color, and wider
+		bool tinted = vSelected > 0.5;
+		float shadowReach = ${SHADOW_PIXELS.toFixed(1)} * (tinted ? ${SELECTED_SHADOW_SCALE.toFixed(2)} : 1.0);
+		float shadow = (tinted ? ${SELECTED_SHADOW_OPACITY.toFixed(2)} : ${SHADOW_OPACITY.toFixed(2)})
+			* (1.0 - smoothstep(0.0, shadowReach * uPixel, silhouette));
 #ifdef SHADOW_ONLY
 		if (shadow < 0.004) {
 			discard;
+		}
+		if (tinted) {
+			gl_FragColor = vec4(vColor, 1.0);
+			#include <colorspace_fragment>
+			gl_FragColor = vec4(gl_FragColor.rgb * shadow, shadow);
+			return;
 		}
 		gl_FragColor = vec4(0.0, 0.0, 0.0, shadow);
 		return;
@@ -431,7 +448,12 @@ const FRAGMENT_SHADER = /* glsl */ `
 		float covered = alpha + black * (1.0 - alpha);
 #ifdef SHADOW
 		// Under the vertex, in black, which adds opacity and no color
-		covered = covered + shadow * (1.0 - covered);
+		float shadowAdded = shadow * (1.0 - covered);
+		covered = covered + shadowAdded;
+		// A tinted shadow brings color too, which is the vertex's
+		float tint = tinted ? shadowAdded : 0.0;
+#else
+		float tint = 0.0;
 #endif
 		if (covered < 0.004) {
 			discard;
@@ -440,7 +462,7 @@ const FRAGMENT_SHADER = /* glsl */ `
 		#include <colorspace_fragment>
 		// Premultiplied, as the canvas is transparent and the page shows through:
 		// black adds opacity and no color
-		gl_FragColor = vec4(gl_FragColor.rgb * alpha, covered);
+		gl_FragColor = vec4(gl_FragColor.rgb * (alpha + tint), covered);
 	}
 `;
 

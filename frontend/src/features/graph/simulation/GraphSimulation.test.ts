@@ -337,6 +337,7 @@ describe("input", () => {
 			childCount: 0,
 			distance: 0,
 			hasMore: false,
+			hasVideos: false,
 			id: "a1",
 			name: "x",
 			shape: 0,
