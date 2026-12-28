@@ -4,6 +4,7 @@ import type { Layout } from "../simulation/GraphSimulation";
 import {
 	EDGE_HIT_PIXELS,
 	findEdge,
+	findEdgeHit,
 	findVertex,
 	HIT_SLOP_PIXELS,
 } from "./hitTest";
@@ -140,5 +141,15 @@ describe("findEdge", () => {
 		};
 		expect(findEdge(crossing, 50, 2, 1)).toBe(1);
 		expect(findEdge(crossing, 50, 1, 1)).toBe(0);
+	});
+
+	it("says how far along the curve the point is", () => {
+		// An alias is a straight line, from (100, 0) to (100, 100)
+		expect(findEdgeHit(graph(), 100, 25, 1)?.index).toBe(1);
+		expect(findEdgeHit(graph(), 100, 25, 1)?.t).toBeCloseTo(0.25, 6);
+		expect(findEdgeHit(graph(), 102, 80, 1)?.t).toBeCloseTo(0.8, 6);
+		// The curve is halfway at (50, 30)
+		expect(findEdgeHit(graph(), 50, 30, 1)?.t).toBeCloseTo(0.5, 2);
+		expect(findEdgeHit(graph(), 500, 500, 1)).toBeNull();
 	});
 });

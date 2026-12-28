@@ -63,8 +63,9 @@ const distanceToSegment = (
 };
 
 /**
- * The edge nearest a world point, as its place in the layout's edges, or -1 if
- * none is within a few pixels of it.
+ * The edge nearest a world point, as its place in the layout's edges, and how
+ * far along its curve that point is, from 0 at its source to 1 at its target.
+ * Null if none is within a few pixels of it.
  *
  * An edge is a quadratic Bézier curve, which an alias is not: it is straight. The
  * curve is cut into short straight pieces to measure against. The test is for a
@@ -72,15 +73,15 @@ const distanceToSegment = (
  *
  * @param pixel How big a pixel is in world units
  */
-export const findEdge = (
+export const findEdgeHit = (
 	layout: Layout,
 	x: number,
 	y: number,
 	pixel: number,
-): number => {
+): { index: number; t: number } | null => {
 	const { controls, edges, vertices } = layout;
 	const reach = EDGE_HIT_PIXELS * pixel;
-	let found = -1;
+	let found: { index: number; t: number } | null = null;
 	let foundDistance = Infinity;
 	for (let i = 0; i < edges.length; i++) {
 		const edge = edges[i];
@@ -108,7 +109,18 @@ export const findEdge = (
 			const qy = s * s * y0 + 2 * s * t * cy + t * t * y1;
 			const distance = distanceToSegment(x, y, px, py, qx, qy);
 			if (distance <= reach && distance < foundDistance) {
-				found = i;
+				// How far along this piece the nearest point is
+				const dx = qx - px;
+				const dy = qy - py;
+				const length = dx * dx + dy * dy;
+				const along =
+					length === 0
+						? 0
+						: Math.max(
+								0,
+								Math.min(1, ((x - px) * dx + (y - py) * dy) / length),
+							);
+				found = { index: i, t: (k - 1 + along) / EDGE_HIT_SEGMENTS };
 				foundDistance = distance;
 			}
 			px = qx;
@@ -117,3 +129,16 @@ export const findEdge = (
 	}
 	return found;
 };
+
+/**
+ * The edge nearest a world point, as its place in the layout's edges, or -1 if
+ * none is within a few pixels of it.
+ *
+ * @param pixel How big a pixel is in world units
+ */
+export const findEdge = (
+	layout: Layout,
+	x: number,
+	y: number,
+	pixel: number,
+): number => findEdgeHit(layout, x, y, pixel)?.index ?? -1;

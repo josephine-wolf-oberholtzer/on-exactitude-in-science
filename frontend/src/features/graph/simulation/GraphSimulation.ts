@@ -37,6 +37,8 @@ export interface SimulationEdge {
 	 */
 	alias: boolean;
 	key: string;
+	/** What the edge says, such as "Member Of". Not used by the simulation, but kept for drawing. */
+	name?: string;
 	source: string;
 	target: string;
 }
@@ -48,6 +50,8 @@ export interface LayoutEdge {
 	/** Of the control point in ``controls`` */
 	control: number;
 	key: string;
+	/** What the edge says, such as "Member Of" */
+	name?: string;
 	/** Of the vertex at either end, in ``vertices`` */
 	source: number;
 	target: number;
@@ -373,6 +377,7 @@ export class GraphSimulation {
 				alias: edge.alias,
 				control: controlNodes.length,
 				key: edge.key,
+				name: edge.name,
 				source,
 				target,
 			});

@@ -867,4 +867,103 @@ describe("LabelLayer marks for vertices with more edges", () => {
 			layer.dispose();
 		});
 	});
+
+	describe("hovered edge's name", () => {
+		const named = () => {
+			const base = withMore();
+			return {
+				...base,
+				edges: [
+					// Straight, from (100, 100) to (300, 100)
+					{
+						alias: true,
+						control: 0,
+						key: "a0|a1",
+						name: "Alias Of",
+						source: 0,
+						target: 1,
+					},
+					// Straight, from (300, 100) back to (100, 100)
+					{
+						alias: true,
+						control: 0,
+						key: "a1|a0",
+						name: "Produced By",
+						source: 1,
+						target: 0,
+					},
+					{ alias: true, control: 0, key: "a1|a2", source: 1, target: 2 },
+				],
+			};
+		};
+
+		it("is drawn at the point of the edge the cursor is at, centered, along the edge", () => {
+			const { atlas, layer } = make();
+			layer.setLayout(named());
+			prepare(layer);
+			expect(layer.count).toBe(3);
+			layer.setHoveredEdge(0, 0.25);
+			prepare(layer);
+			expect(layer.count).toBe(4);
+			const [x, y] = attribute(layer, "instanceCenter").slice(6, 8);
+			expect(x).toBeCloseTo(150, 4);
+			expect(y).toBeCloseTo(100, 4);
+			const dir = attribute(layer, "instanceDirection").slice(6, 8);
+			expect(dir[0]).toBeCloseTo(1, 6);
+			expect(dir[1]).toBeCloseTo(0, 6);
+			expect(attribute(layer, "instanceCentered")[3]).toBe(1);
+			// The others are not
+			expect(attribute(layer, "instanceCentered").slice(0, 3)).toEqual([
+				0, 0, 0,
+			]);
+			const size = attribute(layer, "instanceSize").slice(6, 8);
+			expect(size[0]).toBe(atlas.get("Alias Of").width);
+			layer.dispose();
+		});
+
+		it("runs the way the edge does at that point, from its source to its target", () => {
+			const { layer } = make();
+			layer.setLayout(named());
+			layer.setHoveredEdge(1, 0.5);
+			prepare(layer);
+			const dir = attribute(layer, "instanceDirection").slice(6, 8);
+			expect(dir[0]).toBeCloseTo(-1, 6);
+			expect(dir[1]).toBeCloseTo(0, 6);
+			layer.dispose();
+		});
+
+		it("follows a curve's bend", () => {
+			const { layer } = make();
+			const bent = named();
+			// From (100, 100) to (300, 100), bending toward (200, 300)
+			bent.controls = Float32Array.of(200, 300);
+			bent.edges = [{ ...bent.edges[0], alias: false }];
+			layer.setLayout(bent);
+			layer.setHoveredEdge(0, 0.5);
+			prepare(layer);
+			const [x, y] = attribute(layer, "instanceCenter").slice(6, 8);
+			expect(x).toBeCloseTo(200, 4);
+			expect(y).toBeCloseTo(200, 4);
+			// Halfway along, the curve runs level
+			const dir = attribute(layer, "instanceDirection").slice(6, 8);
+			expect(dir[0]).toBeCloseTo(1, 6);
+			expect(dir[1]).toBeCloseTo(0, 6);
+			layer.dispose();
+		});
+
+		it("is not drawn for an edge without a name, or once the edge is not hovered", () => {
+			const { layer } = make();
+			layer.setLayout(named());
+			layer.setHoveredEdge(2, 0.5);
+			prepare(layer);
+			expect(layer.count).toBe(3);
+			layer.setHoveredEdge(0, 0.5);
+			prepare(layer);
+			expect(layer.count).toBe(4);
+			layer.setHoveredEdge(-1);
+			prepare(layer);
+			expect(layer.count).toBe(3);
+			layer.dispose();
+		});
+	});
 });

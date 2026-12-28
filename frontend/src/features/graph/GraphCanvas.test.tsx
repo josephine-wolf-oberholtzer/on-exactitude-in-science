@@ -131,7 +131,13 @@ describe("GraphCanvas", () => {
 			},
 		]);
 		expect(edges).toEqual([
-			{ alias: false, key: "a1|a2|1|Member Of", source: "a1", target: "a2" },
+			{
+				alias: false,
+				key: "a1|a2|1|Member Of",
+				name: "Member Of",
+				source: "a1",
+				target: "a2",
+			},
 		]);
 	});
 

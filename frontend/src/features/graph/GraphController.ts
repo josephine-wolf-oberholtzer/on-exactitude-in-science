@@ -38,8 +38,11 @@ export interface GraphLayer {
 	): boolean | undefined;
 	/** The vertex under the cursor, by its place in the layout, or -1 for none. */
 	setHovered?(index: number): void;
-	/** The edge under the cursor, by its place in the layout, or -1 for none. */
-	setHoveredEdge?(index: number): void;
+	/**
+	 * The edge under the cursor, by its place in the layout, or -1 for none, and how
+	 * far along its curve the cursor is, from 0 at its source to 1 at its target.
+	 */
+	setHoveredEdge?(index: number, t?: number): void;
 	/**
 	 * The vertex whose videos icon is under the cursor, by its place in the layout,
 	 * or -1 for none.
@@ -91,6 +94,7 @@ export class GraphController {
 	#hasGraph = false;
 	#hovered = -1;
 	#hoveredEdge = -1;
+	#hoveredEdgeAt = 0;
 	#hoveredIcon = -1;
 	#highlightedEdgeKeys: readonly string[] = [];
 	#highlightedVertexIds: readonly string[] = [];
@@ -211,14 +215,21 @@ export class GraphController {
 		this.renderer.requestRender();
 	}
 
-	/** Mark an edge as under the cursor, by its place in the layout, or none with -1. */
-	setHoveredEdge(index: number): void {
-		if (index === this.#hoveredEdge) {
+	/**
+	 * Mark an edge as under the cursor, by its place in the layout, or none with
+	 * -1, and how far along its curve the cursor is, from 0 to 1.
+	 */
+	setHoveredEdge(index: number, t = 0): void {
+		if (
+			index === this.#hoveredEdge &&
+			(index < 0 || t === this.#hoveredEdgeAt)
+		) {
 			return;
 		}
 		this.#hoveredEdge = index;
+		this.#hoveredEdgeAt = t;
 		for (const layer of this.#layers) {
-			layer.setHoveredEdge?.(index);
+			layer.setHoveredEdge?.(index, t);
 		}
 		this.renderer.requestRender();
 	}

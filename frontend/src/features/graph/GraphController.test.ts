@@ -113,10 +113,13 @@ describe("GraphController", () => {
 		const layer: GraphLayer = { setHoveredEdge: vi.fn() };
 		controller.addLayer(layer);
 		controller.setGraph(vertices, edges);
-		controller.setHoveredEdge(1);
-		controller.setHoveredEdge(1);
+		controller.setHoveredEdge(1, 0.25);
+		controller.setHoveredEdge(1, 0.25);
 		expect(layer.setHoveredEdge).toHaveBeenCalledTimes(1);
-		expect(layer.setHoveredEdge).toHaveBeenCalledWith(1);
+		expect(layer.setHoveredEdge).toHaveBeenCalledWith(1, 0.25);
+		// Moving along the same edge says so, as the name goes with the cursor
+		controller.setHoveredEdge(1, 0.5);
+		expect(layer.setHoveredEdge).toHaveBeenLastCalledWith(1, 0.5);
 		expect(controller.hoveredEdge).toBe(1);
 		controller.setGraph(vertices.slice(0, 2), edges.slice(0, 1));
 		expect(controller.hoveredEdge).toBe(-1);

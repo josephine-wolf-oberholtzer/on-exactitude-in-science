@@ -34,6 +34,7 @@ export const toSimulationVertex = (vertex: Vertex): SimulationVertex => ({
 export const toSimulationEdge = (edge: Edge): SimulationEdge => ({
 	alias: edge.name === ALIAS_OF,
 	key: edgeKey(edge),
+	name: edge.name,
 	source: edge.this_id,
 	target: edge.that_id,
 });

@@ -1,7 +1,7 @@
 import type { GraphController } from "../GraphController";
 import { panBy, screenToWorld, zoomAt } from "../renderer/view";
 import type { GraphSelection } from "../selection";
-import { findEdge, findVertex } from "./hitTest";
+import { findEdge, findEdgeHit, findVertex } from "./hitTest";
 
 /** Zoom for each pixel of a wheel's travel, and for the same of a trackpad's pinch, which is finer */
 const WHEEL_ZOOM_PER_PIXEL = 0.0015;
@@ -148,10 +148,13 @@ export class GraphInteraction {
 		);
 	}
 
-	/** Hover nothing, a vertex, an edge, or a vertex's videos icon, by its place in the layout */
-	#hoverOnly(vertex: number, edge = -1, icon = -1): void {
+	/**
+	 * Hover nothing, a vertex, an edge, at how far along its curve, or a vertex's
+	 * videos icon, by its place in the layout
+	 */
+	#hoverOnly(vertex: number, edge = -1, icon = -1, t = 0): void {
 		this.#controller.setHovered(vertex);
-		this.#controller.setHoveredEdge(edge);
+		this.#controller.setHoveredEdge(edge, t);
 		this.#controller.setHoveredIcon(icon);
 	}
 
@@ -174,9 +177,18 @@ export class GraphInteraction {
 			return;
 		}
 		const vertex = this.#vertexAt(point);
-		const edge = vertex >= 0 ? -1 : this.#edgeAt(point);
-		this.#hoverOnly(vertex, edge);
-		this.#setCursor(vertex >= 0 || edge >= 0);
+		const world = this.#world(point);
+		const hit =
+			vertex >= 0
+				? null
+				: findEdgeHit(
+						this.#controller.simulation.layout,
+						world.x,
+						world.y,
+						1 / this.#controller.renderer.view.zoom,
+					);
+		this.#hoverOnly(vertex, hit?.index ?? -1, -1, hit?.t ?? 0);
+		this.#setCursor(vertex >= 0 || hit !== null);
 	}
 
 	#onPointerDown = (event: PointerEvent): void => {

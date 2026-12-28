@@ -48,8 +48,20 @@ describe("simulation selectors", () => {
 			},
 		]);
 		expect(selectSimulationEdges(state)).toEqual([
-			{ alias: false, key: "a1|a2|1|Member Of", source: "a1", target: "a2" },
-			{ alias: true, key: "a1|a3|0|Alias Of", source: "a1", target: "a3" },
+			{
+				alias: false,
+				key: "a1|a2|1|Member Of",
+				name: "Member Of",
+				source: "a1",
+				target: "a2",
+			},
+			{
+				alias: true,
+				key: "a1|a3|0|Alias Of",
+				name: "Alias Of",
+				source: "a1",
+				target: "a3",
+			},
 		]);
 	});
 

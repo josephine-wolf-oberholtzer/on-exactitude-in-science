@@ -48,6 +48,11 @@ export const MIN_ICON_PIXELS = 15;
 export const ICON_SCALE = 1.5;
 /** Pixels beyond the icon that still count as on it */
 export const ICON_HIT_SLOP_PIXELS = 3;
+/**
+ * How far a label on an edge is lifted off it, perpendicular to it, from its
+ * middle to the edge, in pixels
+ */
+export const EDGE_LABEL_LIFT_PIXELS = LABEL_HEIGHT / 2 + 2;
 /** The most such marks at once: one for the hovered vertex, one for the selected */
 const MORE_MARK_CAPACITY = 2;
 
@@ -60,6 +65,8 @@ const VERTEX_SHADER = /* glsl */ `
 	attribute vec2 instanceSize;
 	attribute vec4 instanceUv;
 	attribute float instanceOpacity;
+	// 1 for a label that is centered on its point, and sits above it, as an edge's does
+	attribute float instanceCentered;
 
 	varying vec2 vUv;
 	varying float vOpacity;
@@ -72,9 +79,13 @@ const VERTEX_SHADER = /* glsl */ `
 		bool flip = dir.x < 0.0;
 		vec2 along = flip ? -dir : dir;
 		vec2 across = vec2(-along.y, along.x);
-		float u = (flip ? -instanceSize.x : 0.0) + position.x * instanceSize.x;
-		float v = (position.y - 0.5) * instanceSize.y;
-		vec2 offset = dir * (reach + ${GAP_PIXELS.toFixed(1)}) + along * u + across * v;
+		bool centered = instanceCentered > 0.5;
+		float u = centered
+			? (position.x - 0.5) * instanceSize.x
+			: (flip ? -instanceSize.x : 0.0) + position.x * instanceSize.x;
+		// Above the text's own baseline, which is what a centered label is
+		float v = (position.y - 0.5) * instanceSize.y - (centered ? ${EDGE_LABEL_LIFT_PIXELS.toFixed(1)} : 0.0);
+		vec2 offset = (centered ? vec2(0.0) : dir * (reach + ${GAP_PIXELS.toFixed(1)})) + along * u + across * v;
 		vUv = mix(instanceUv.xy, instanceUv.zw, position.xy);
 		vOpacity = instanceOpacity;
 		vec2 world = instanceCenter + offset * uPixel;
@@ -130,6 +141,7 @@ const allocate = (capacity: number) => {
 	};
 	return {
 		center: attribute(2),
+		centered: attribute(1),
 		direction: attribute(2),
 		opacity: attribute(1),
 		reach: attribute(1),
@@ -190,6 +202,9 @@ export class LabelLayer implements GraphLayer {
 	/** Whether opacities should go to where they are headed at once, rather than fade, as for a new graph */
 	#fresh = true;
 	#hovered = -1;
+	/** The edge under the cursor, and how far along its curve the cursor is */
+	#hoveredEdge = -1;
+	#hoveredEdgeAt = 0;
 	/** The vertex whose videos icon is under the cursor */
 	#hoveredIcon = -1;
 	/** Where the selected vertex's videos icon is, if it is shown, as of the last frame */
@@ -268,6 +283,16 @@ export class LabelLayer implements GraphLayer {
 		this.atlas.dispose();
 	}
 
+	/**
+	 * The edge under the cursor, by its place in the layout, or -1, and how far
+	 * along its curve the cursor is, from 0 at its source to 1 at its target. Its
+	 * name is drawn there, along the edge.
+	 */
+	setHoveredEdge(index: number, t = 0): void {
+		this.#hoveredEdge = index;
+		this.#hoveredEdgeAt = t;
+	}
+
 	/** Whether the videos icon of the vertex at a place in the layout is under the cursor */
 	setHoveredIcon(index: number): void {
 		this.#hoveredIcon = index;
@@ -333,6 +358,7 @@ export class LabelLayer implements GraphLayer {
 		this.#layout = layout;
 		this.#hovered = -1;
 		this.#hoveredIcon = -1;
+		this.#hoveredEdge = -1;
 		this.#icon = null;
 		this.#selected = -1;
 		this.#selectedEnds = [];
@@ -356,7 +382,7 @@ export class LabelLayer implements GraphLayer {
 			this.atlas.fit(this.#order.map((i) => layout.names[i])),
 		);
 		const old = this.mesh.geometry;
-		this.mesh.geometry = this.#geometry(this.#limit + MORE_MARK_CAPACITY);
+		this.mesh.geometry = this.#geometry(this.#limit + MORE_MARK_CAPACITY + 1);
 		old.dispose();
 	}
 
@@ -507,6 +533,7 @@ export class LabelLayer implements GraphLayer {
 
 		const {
 			center,
+			centered,
 			direction: dirs,
 			opacity,
 			reach,
@@ -514,6 +541,7 @@ export class LabelLayer implements GraphLayer {
 			uv,
 		} = this.#attributes;
 		let icon: IconBox | null = null;
+		const edgeLabel = this.#edgeLabel(layout);
 		// Drawn last is in front, so the most important are last
 		const last = visible.length - 1;
 		// Drawing a label can clear the atlas, which loses those drawn before, so go again
@@ -531,6 +559,7 @@ export class LabelLayer implements GraphLayer {
 					2 * k,
 				);
 				(opacity.array as Float32Array)[k] = this.#opacity[i];
+				(centered.array as Float32Array)[k] = 0;
 				// A shape points to its rudder, and its label turns toward it, so
 				// until it has, the label is a little off the way the shape points
 				const [rx, ry] = direction(i);
@@ -570,6 +599,7 @@ export class LabelLayer implements GraphLayer {
 				);
 				(dirs.array as Float32Array).set([-dx, -dy], 2 * k);
 				(opacity.array as Float32Array)[k] = 1;
+				(centered.array as Float32Array)[k] = 0;
 				const [rx, ry] = direction(i);
 				// The mark runs the other way from the label, so it is half a turn from
 				// the way the shape points, where a triangle has a side, not its point
@@ -608,6 +638,21 @@ export class LabelLayer implements GraphLayer {
 					4 * k,
 				);
 			});
+			if (edgeLabel) {
+				// The edge's name, after the rest, so in front of them
+				const k = visible.length + marked.length;
+				const entry = this.atlas.get(edgeLabel.name);
+				(center.array as Float32Array).set([edgeLabel.x, edgeLabel.y], 2 * k);
+				(dirs.array as Float32Array).set([edgeLabel.dx, edgeLabel.dy], 2 * k);
+				(opacity.array as Float32Array)[k] = 1;
+				(centered.array as Float32Array)[k] = 1;
+				(reach.array as Float32Array)[k] = 0;
+				(sizes.array as Float32Array).set([entry.width, entry.height], 2 * k);
+				(uv.array as Float32Array).set(
+					[entry.u0, entry.v0, entry.u1, entry.v1],
+					4 * k,
+				);
+			}
 			if (this.atlas.generation === generation) {
 				break;
 			}
@@ -622,8 +667,48 @@ export class LabelLayer implements GraphLayer {
 		}
 		this.#shown = new Set(visible);
 		this.#icon = icon;
-		geometry.instanceCount = visible.length + marked.length;
+		geometry.instanceCount =
+			visible.length + marked.length + (edgeLabel ? 1 : 0);
 		return fading || pending;
+	}
+
+	/**
+	 * Where the hovered edge's name goes, and which way it runs: the point of the
+	 * edge's curve that the cursor is at, and the curve's direction there, which is
+	 * the way the name reads. Null if no edge with a name is hovered.
+	 */
+	#edgeLabel(layout: Layout): {
+		dx: number;
+		dy: number;
+		name: string;
+		x: number;
+		y: number;
+	} | null {
+		const edge = layout.edges[this.#hoveredEdge];
+		if (!edge?.name) {
+			return null;
+		}
+		const { controls, vertices } = layout;
+		const x0 = vertices[2 * edge.source];
+		const y0 = vertices[2 * edge.source + 1];
+		const x1 = vertices[2 * edge.target];
+		const y1 = vertices[2 * edge.target + 1];
+		// An alias is straight, whatever its control point is
+		const cx = edge.alias ? (x0 + x1) / 2 : controls[2 * edge.control];
+		const cy = edge.alias ? (y0 + y1) / 2 : controls[2 * edge.control + 1];
+		const t = Math.max(0, Math.min(1, this.#hoveredEdgeAt));
+		const s = 1 - t;
+		const dx = 2 * s * (cx - x0) + 2 * t * (x1 - cx);
+		const dy = 2 * s * (cy - y0) + 2 * t * (y1 - cy);
+		const length = Math.hypot(dx, dy);
+		return {
+			// An edge that has no direction here reads left to right
+			dx: length < 1e-9 ? 1 : dx / length,
+			dy: length < 1e-9 ? 0 : dy / length,
+			name: edge.name,
+			x: s * s * x0 + 2 * s * t * cx + t * t * x1,
+			y: s * s * y0 + 2 * s * t * cy + t * t * y1,
+		};
 	}
 
 	/** The simulation moved, so what has room may no longer */
@@ -653,6 +738,7 @@ export class LabelLayer implements GraphLayer {
 		);
 		geometry.setIndex([0, 1, 2, 0, 2, 3]);
 		geometry.setAttribute("instanceCenter", this.#attributes.center);
+		geometry.setAttribute("instanceCentered", this.#attributes.centered);
 		geometry.setAttribute("instanceDirection", this.#attributes.direction);
 		geometry.setAttribute("instanceOpacity", this.#attributes.opacity);
 		geometry.setAttribute("instanceReach", this.#attributes.reach);
